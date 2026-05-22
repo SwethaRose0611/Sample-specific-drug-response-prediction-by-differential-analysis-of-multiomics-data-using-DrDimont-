@@ -1,0 +1,719 @@
+# Code for sample specific scoring
+rm(list = ls())
+# Load the combined file PROTEIN
+data_protein <- read.csv("/Users/swetharose/Desktop/masters/separate/protein30_matrix.csv")
+protein_numeric <- data_protein[sapply(data_protein, is.numeric)]
+protein_matrix <- as.matrix(protein_numeric)
+rownames(protein_matrix) <- data_protein$gene_name
+
+# Identify columns for the two groups based on prefixes
+columns_control_protein <- grep("^MVEC_control_", colnames(protein_matrix))
+columns_pah_protein <- grep("^MVEC_PAH_", colnames(protein_matrix))
+
+# Compute condition-specific networks
+network_control_protein <- cor(t(protein_matrix[, columns_control_protein]))
+network_pah_protein <- cor(t(protein_matrix[, columns_pah_protein]))
+
+# Compute the difference network
+difference_network_protein <- network_control_protein - network_pah_protein
+
+# Apply 'pickHardThreshold' to reduce edges
+applyThreshold <- function(correlation_matrix, threshold_value) {
+  reduced_matrix <- correlation_matrix
+  reduced_matrix[abs(reduced_matrix) < threshold_value] <- 0
+  return(reduced_matrix)
+}
+
+threshold_value <- 0.5
+reduced_network_control_protein <- applyThreshold(network_control_protein, threshold_value)
+reduced_network_pah_protein <- applyThreshold(network_pah_protein, threshold_value)
+
+# Generate edge lists for the reduced networks
+generateEdgeList <- function(network_matrix, gene_names) {
+  melted_network <- melt(upper.tri(network_matrix))
+  melted_network <- melted_network[which(melted_network$value), ]
+  correlation_values <- network_matrix[which(upper.tri(network_matrix))]
+  melted_network <- cbind(melted_network[, 1:2], correlation_values)
+  melted_network[, 1] <- gene_names[melted_network[, 1]]
+  melted_network[, 2] <- gene_names[melted_network[, 2]]
+  rownames(melted_network) <- paste(melted_network[, 1], melted_network[, 2], sep = "_")
+  melted_network <- melted_network[which(abs(melted_network[, 3]) > threshold_value), ]
+  return(melted_network)
+}
+
+protein_gene_names <- rownames(network_control_protein)
+edge_list_control_protein <- generateEdgeList(reduced_network_control_protein, protein_gene_names)
+edge_list_pah_protein <- generateEdgeList(reduced_network_pah_protein, protein_gene_names)
+
+# Use LIONESS for sample-specific networks for PROTEIN
+protein_data_control <- protein_matrix[, columns_control_protein]
+networkFunction <- function(matrix_data) cor(t(matrix_data))
+sample_specific_network_control <- lioness(protein_data_control, networkFunction)
+rownames(sample_specific_network_control) <- paste(sample_specific_network_control[, 1], sample_specific_network_control[, 2], sep = "_")
+
+protein_data_pah <- protein_matrix[, columns_pah_protein]
+sample_specific_network_pah <- lioness(protein_data_pah, networkFunction)
+rownames(sample_specific_network_pah) <- paste(sample_specific_network_pah[, 1], sample_specific_network_pah[, 2], sep = "_")
+
+# Subset edges using the selected edge list
+selected_edges_control_protein <- rownames(edge_list_control_protein)
+selected_edges_pah_protein <- rownames(edge_list_pah_protein)
+subset_control_protein <- sample_specific_network_control[rownames(sample_specific_network_control) %in% selected_edges_control_protein, 3:ncol(sample_specific_network_control)]
+subset_pah_protein <- sample_specific_network_pah[rownames(sample_specific_network_pah) %in% selected_edges_pah_protein, 3:ncol(sample_specific_network_pah)]
+
+# Add gene_name columns
+subset_pah_protein <- as.data.frame(subset_pah_protein)
+subset_pah_protein <- cbind(gene_name = rownames(subset_pah_protein), subset_pah_protein)
+
+subset_control_protein <- as.data.frame(subset_control_protein)
+subset_control_protein <- cbind(gene_name = rownames(subset_control_protein), subset_control_protein)
+
+# Separate columns
+subset_pah_protein <- subset_pah_protein %>% separate(gene_name, into = c("regulator", "target"), sep = "_", remove = TRUE)
+subset_control_protein <- subset_control_protein %>% separate(gene_name, into = c("regulator", "target"), sep = "_", remove = TRUE)
+
+# Save to CSV
+write.csv(subset_pah_protein, file = "/Users/swetharose/Desktop/masters/separate/final/corsub_pah_protein.csv", row.names = FALSE)
+write.csv(subset_control_protein, file = "/Users/swetharose/Desktop/masters/separate/final/corsub_control_protein.csv", row.names = FALSE)
+
+# Correlation matrix for each sample in PROTEIN data
+computeCorrelationMatrices <- function(correlation_data) {
+  sample_names <- colnames(correlation_data)[!(colnames(correlation_data) %in% c("regulator", "target"))]
+  correlation_matrices <- list()
+  
+  for (sample in sample_names) {
+    interaction_matrix <- correlation_data %>%
+      select(regulator, target, all_of(sample)) %>%
+      pivot_wider(names_from = target, values_from = all_of(sample))
+    
+    interaction_matrix <- as.data.frame(interaction_matrix)
+    rownames(interaction_matrix) <- interaction_matrix$regulator
+    interaction_matrix <- interaction_matrix[, -1]
+    
+    interaction_matrix <- as.matrix(sapply(interaction_matrix, as.numeric))
+    interaction_matrix[is.na(interaction_matrix)] <- 0
+    
+    correlation_matrix <- cor(interaction_matrix, use = "pairwise.complete.obs")
+    diag(correlation_matrix) <- 1
+    correlation_matrix[is.na(correlation_matrix)] <- 0
+    
+    correlation_matrices[[sample]] <- correlation_matrix
+    cat(paste0("\nCorrelation Matrix for Sample: ", sample, "\n"))
+    print(correlation_matrix)
+  }
+  
+  return(correlation_matrices)
+}
+
+correlation_matrices_control_protein <- computeCorrelationMatrices(subset_control_protein)
+correlation_matrices_pah_protein <- computeCorrelationMatrices(subset_pah_protein)
+
+# Load the combined file RNA
+data_rna <- read.csv("/Users/swetharose/Desktop/masters/separate/rna30_matrix.csv")
+rna_numeric <- data_rna[sapply(data_rna, is.numeric)]
+rna_matrix <- as.matrix(rna_numeric)
+rownames(rna_matrix) <- data_rna$gene_name
+
+# Identify columns for the two groups based on prefixes
+columns_control_rna <- grep(paste(c("NR03_825090", "NR08_825132", "NR10_825120", 
+                                    "NR24_825084", "RS22_825096"), collapse = "|"), 
+                            colnames(rna_matrix))
+columns_pah_rna <- grep(paste(c("RS28_825102", "RS19_825138",
+                                "RS33_825108", "RS32_825126",
+                                "RS39_825114"), collapse = "|"), 
+                        colnames(rna_matrix))
+
+# Compute condition-specific networks
+network_control_rna <- cor(t(rna_matrix[, columns_control_rna]))
+network_pah_rna <- cor(t(rna_matrix[, columns_pah_rna]))
+
+# Compute the difference network
+difference_network_rna <- network_control_rna - network_pah_rna
+
+# Apply 'pickHardThreshold' to reduce edges
+applyThreshold <- function(correlation_matrix, threshold_value) {
+  reduced_matrix <- correlation_matrix
+  reduced_matrix[abs(reduced_matrix) < threshold_value] <- 0
+  return(reduced_matrix)
+}
+
+threshold_value <- 0.5
+reduced_network_control_rna <- applyThreshold(network_control_rna, threshold_value)
+reduced_network_pah_rna <- applyThreshold(network_pah_rna, threshold_value)
+
+# Generate edge lists for the reduced networks
+generateEdgeList <- function(network_matrix, gene_names) {
+  melted_network <- melt(upper.tri(network_matrix))
+  melted_network <- melted_network[which(melted_network$value), ]
+  correlation_values <- network_matrix[which(upper.tri(network_matrix))]
+  melted_network <- cbind(melted_network[, 1:2], correlation_values)
+  melted_network[, 1] <- gene_names[melted_network[, 1]]
+  melted_network[, 2] <- gene_names[melted_network[, 2]]
+  rownames(melted_network) <- paste(melted_network[, 1], melted_network[, 2], sep = "_")
+  melted_network <- melted_network[which(abs(melted_network[, 3]) > threshold_value), ]
+  return(melted_network)
+}
+
+rna_gene_names <- rownames(network_control_rna)
+edge_list_control_rna <- generateEdgeList(reduced_network_control_rna, rna_gene_names)
+edge_list_pah_rna <- generateEdgeList(reduced_network_pah_rna, rna_gene_names)
+
+# Use LIONESS for sample-specific networks for RNA
+rna_data_control <- rna_matrix[, columns_control_rna]
+networkFunction <- function(matrix_data) cor(t(matrix_data))
+sample_specific_network_control_rna <- lioness(rna_data_control, networkFunction)
+rownames(sample_specific_network_control_rna) <- paste(sample_specific_network_control_rna[, 1], sample_specific_network_control_rna[, 2], sep = "_")
+
+rna_data_pah <- rna_matrix[, columns_pah_rna]
+sample_specific_network_pah_rna <- lioness(rna_data_pah, networkFunction)
+rownames(sample_specific_network_pah_rna) <- paste(sample_specific_network_pah_rna[, 1], sample_specific_network_pah_rna[, 2], sep = "_")
+
+# Subset edges using the selected edge list
+selected_edges_control_rna <- rownames(edge_list_control_rna)
+selected_edges_pah_rna <- rownames(edge_list_pah_rna)
+subset_control_rna <- sample_specific_network_control_rna[rownames(sample_specific_network_control_rna) %in% selected_edges_control_rna, 3:ncol(sample_specific_network_control_rna)]
+subset_pah_rna <- sample_specific_network_pah_rna[rownames(sample_specific_network_pah_rna) %in% selected_edges_pah_rna, 3:ncol(sample_specific_network_pah_rna)]
+
+# Add gene_name columns
+subset_pah_rna <- as.data.frame(subset_pah_rna)
+subset_pah_rna <- cbind(gene_name = rownames(subset_pah_rna), subset_pah_rna)
+
+subset_control_rna <- as.data.frame(subset_control_rna)
+subset_control_rna <- cbind(gene_name = rownames(subset_control_rna), subset_control_rna)
+
+# Separate columns
+subset_pah_rna <- subset_pah_rna %>% separate(gene_name, into = c("regulator", "target"), sep = "_", remove = TRUE)
+subset_control_rna <- subset_control_rna %>% separate(gene_name, into = c("regulator", "target"), sep = "_", remove = TRUE)
+
+# Save to CSV
+write.csv(subset_pah_rna, file = "/Users/swetharose/Desktop/masters/separate/final/RNA_corsub_pah.csv", row.names = FALSE)
+write.csv(subset_control_rna, file = "/Users/swetharose/Desktop/masters/separate/final/RNA_corsub_control.csv", row.names = FALSE)
+
+# Correlation matrix for each sample in RNA data
+computeCorrelationMatrices <- function(correlation_data) {
+  sample_names <- colnames(correlation_data)[!(colnames(correlation_data) %in% c("regulator", "target"))]
+  correlation_matrices <- list()
+  
+  for (sample in sample_names) {
+    interaction_matrix <- correlation_data %>%
+      select(regulator, target, all_of(sample)) %>%
+      pivot_wider(names_from = target, values_from = all_of(sample))
+    
+    interaction_matrix <- as.data.frame(interaction_matrix)
+    rownames(interaction_matrix) <- interaction_matrix$regulator
+    interaction_matrix <- interaction_matrix[, -1]
+    
+    interaction_matrix <- as.matrix(sapply(interaction_matrix, as.numeric))
+    interaction_matrix[is.na(interaction_matrix)] <- 0
+    
+    correlation_matrix <- cor(interaction_matrix, use = "pairwise.complete.obs")
+    diag(correlation_matrix) <- 1
+    correlation_matrix[is.na(correlation_matrix)] <- 0
+    
+    correlation_matrices[[sample]] <- correlation_matrix
+    cat(paste0("\nCorrelation Matrix for Sample: ", sample, "\n"))
+    print(correlation_matrix)
+  }
+  
+  return(correlation_matrices)
+}
+
+correlation_matrices_control_rna <- computeCorrelationMatrices(subset_control_rna)
+correlation_matrices_pah_rna <- computeCorrelationMatrices(subset_pah_rna)
+
+
+# Load the combined file PHOSPHOPROTEIN
+data_phospho <- read.csv("/Users/swetharose/Desktop/masters/separate/phospho30_matrix.csv")
+phospho_numeric <- data_phospho[sapply(data_phospho, is.numeric)]
+phospho_matrix <- as.matrix(phospho_numeric)
+rownames(phospho_matrix) <- paste(data_phospho$gene_name.x, data_phospho$Unique.identifier, sep = "_")
+
+# Identify columns for the two groups based on prefixes
+columns_control_phospho <- grep("^MVEC_control_", colnames(phospho_matrix))
+columns_pah_phospho <- grep("^MVEC_PAH_", colnames(phospho_matrix))
+
+# Compute condition-specific networks
+network_control_phospho <- cor(t(phospho_matrix[, columns_control_phospho]))
+network_pah_phospho <- cor(t(phospho_matrix[, columns_pah_phospho]))
+
+# Compute the difference network
+difference_network_phospho <- network_control_phospho - network_pah_phospho
+
+# Apply 'pickHardThreshold' to reduce edges
+applyThreshold <- function(correlation_matrix, threshold_value) {
+  reduced_matrix <- correlation_matrix
+  reduced_matrix[abs(reduced_matrix) < threshold_value] <- 0
+  return(reduced_matrix)
+}
+
+threshold_value <- 0.5
+reduced_network_control_phospho <- applyThreshold(network_control_phospho, threshold_value)
+reduced_network_pah_phospho <- applyThreshold(network_pah_phospho, threshold_value)
+
+# Generate edge lists for the reduced networks
+generateEdgeList <- function(network_matrix, gene_names) {
+  melted_network <- melt(upper.tri(network_matrix))
+  melted_network <- melted_network[which(melted_network$value), ]
+  correlation_values <- network_matrix[which(upper.tri(network_matrix))]
+  melted_network <- cbind(melted_network[, 1:2], correlation_values)
+  melted_network[, 1] <- gene_names[melted_network[, 1]]
+  melted_network[, 2] <- gene_names[melted_network[, 2]]
+  rownames(melted_network) <- paste(melted_network[, 1], melted_network[, 2], sep = "-")
+  melted_network <- melted_network[which(abs(melted_network[, 3]) > threshold_value), ]
+  return(melted_network)
+}
+
+phospho_gene_names <- rownames(network_control_phospho)
+edge_list_control_phospho <- generateEdgeList(reduced_network_control_phospho, phospho_gene_names)
+edge_list_pah_phospho <- generateEdgeList(reduced_network_pah_phospho, phospho_gene_names)
+
+# Use LIONESS for sample-specific networks for PHOSPHOPROTEIN
+phospho_data_control <- phospho_matrix[, columns_control_phospho]
+networkFunction <- function(matrix_data) cor(t(matrix_data))
+sample_specific_network_control_phospho <- lioness(phospho_data_control, networkFunction)
+rownames(sample_specific_network_control_phospho) <- paste(sample_specific_network_control_phospho[, 1], sample_specific_network_control_phospho[, 2], sep = "-")
+
+phospho_data_pah <- phospho_matrix[, columns_pah_phospho]
+sample_specific_network_pah_phospho <- lioness(phospho_data_pah, networkFunction)
+rownames(sample_specific_network_pah_phospho) <- paste(sample_specific_network_pah_phospho[, 1], sample_specific_network_pah_phospho[, 2], sep = "-")
+
+# Subset edges using the selected edge list
+selected_edges_control_phospho <- rownames(edge_list_control_phospho)
+selected_edges_pah_phospho <- rownames(edge_list_pah_phospho)
+subset_control_phospho <- sample_specific_network_control_phospho[rownames(sample_specific_network_control_phospho) %in% selected_edges_control_phospho, 3:ncol(sample_specific_network_control_phospho)]
+subset_pah_phospho <- sample_specific_network_pah_phospho[rownames(sample_specific_network_pah_phospho) %in% selected_edges_pah_phospho, 3:ncol(sample_specific_network_pah_phospho)]
+
+# Add gene_name columns
+subset_pah_phospho <- as.data.frame(subset_pah_phospho)
+subset_pah_phospho <- cbind(gene_name = rownames(subset_pah_phospho), subset_pah_phospho)
+
+subset_control_phospho <- as.data.frame(subset_control_phospho)
+subset_control_phospho <- cbind(gene_name = rownames(subset_control_phospho), subset_control_phospho)
+
+# Separate columns
+subset_pah_phospho <- subset_pah_phospho %>% separate(gene_name, into = c("regulator", "target"), sep = "-", remove = TRUE)
+subset_control_phospho <- subset_control_phospho %>% separate(gene_name, into = c("regulator", "target"), sep = "-", remove = TRUE)
+
+# Save to CSV
+write.csv(subset_pah_phospho, file = "/Users/swetharose/Desktop/masters/separate/final/corsub_pah_phospho.csv", row.names = FALSE)
+write.csv(subset_control_phospho, file = "/Users/swetharose/Desktop/masters/separate/final/corsub_control_phospho.csv", row.names = FALSE)
+
+# Correlation matrix for each sample in PHOSPHOPROTEIN data
+computeCorrelationMatrices <- function(correlation_data) {
+  sample_names <- colnames(correlation_data)[!(colnames(correlation_data) %in% c("regulator", "target"))]
+  correlation_matrices <- list()
+  
+  for (sample in sample_names) {
+    interaction_matrix <- correlation_data %>%
+      select(regulator, target, all_of(sample)) %>%
+      group_by(regulator, target) %>%
+      summarise(!!sample := mean(get(sample), na.rm = TRUE), .groups = "drop") %>%
+      pivot_wider(names_from = target, values_from = all_of(sample), values_fill = 0)
+    
+    interaction_matrix <- as.data.frame(interaction_matrix)
+    rownames(interaction_matrix) <- interaction_matrix$regulator
+    interaction_matrix <- interaction_matrix[, -1]
+    
+    interaction_matrix <- as.matrix(sapply(interaction_matrix, as.numeric))
+    
+    correlation_matrix <- cor(interaction_matrix, use = "pairwise.complete.obs")
+    diag(correlation_matrix) <- 1
+    correlation_matrix[is.na(correlation_matrix)] <- 0
+    
+    correlation_matrices[[sample]] <- correlation_matrix
+    cat(paste0("\nCorrelation Matrix for Sample: ", sample, "\n"))
+    print(correlation_matrix)
+  }
+  
+  return(correlation_matrices)
+}
+
+correlation_matrices_control_phospho <- computeCorrelationMatrices(subset_control_phospho)
+correlation_matrices_pah_phospho <- computeCorrelationMatrices(subset_pah_phospho)
+
+correlation_matrices_pah_rna[["RS32_825126"]]
+correlation_matrices_pah_protein[["MVEC_PAH_5"]]
+correlation_matrices_pah_phospho[["MVEC_PAH_5"]]
+
+correlation_matrices_pah_rna[["RS39_825114"]]
+rownames(correlation_matrices_pah_rna[["RS32_825126"]])
+
+
+# Correlation Matrices  ---------------------------------------------------------
+
+# get the correlationmatrices such that they match the DrDimont output format. -  
+# Function to retrieve matrices and annotations for Group A and Group B
+generateCorrelationMatrices <- function() {
+  
+  # Define the samples for Group A and Group B
+  groupA_samples <- list(
+    protein = "MVEC_PAH_5",
+    rna = "RS39_825114",
+    phospho = "MVEC_PAH_5"
+  )
+  
+  groupB_samples <- list(
+    protein = "MVEC_PAH_6",
+    rna = "RS32_825126",
+    phospho = "MVEC_PAH_6"
+  )
+  
+  # Collect correlation matrices for each group
+  correlation_matrices_groupA <- list()
+  correlation_matrices_groupB <- list()
+  
+  # Protein Correlation Matrices for Group A and Group B
+  correlation_matrices_groupA$protein <- correlation_matrices_pah_protein[[groupA_samples$protein]]
+  correlation_matrices_groupB$protein <- correlation_matrices_pah_protein[[groupB_samples$protein]]
+  
+  # RNA Correlation Matrices for Group A and Group B
+  correlation_matrices_groupA$rna <- correlation_matrices_pah_rna[[groupA_samples$rna]]
+  correlation_matrices_groupB$rna <- correlation_matrices_pah_rna[[groupB_samples$rna]]
+  
+  # Phosphoprotein Correlation Matrices for Group A and Group B
+  correlation_matrices_groupA$phospho <- correlation_matrices_pah_phospho[[groupA_samples$phospho]]
+  correlation_matrices_groupB$phospho <- correlation_matrices_pah_phospho[[groupB_samples$phospho]]
+  
+  # Combine the matrices into a final list
+  correlation_matrices <- list(groupA = correlation_matrices_groupA, groupB = correlation_matrices_groupB)
+  
+  # Annotation for Group A and Group B
+  annotation <- list(
+    groupA = list(
+      rna = list(
+        gene_name = sapply(strsplit(rownames(correlation_matrices_groupA$rna), "_"), `[`, 1),  # Get the part before the underscore
+        unique_identifier = sapply(strsplit(rownames(correlation_matrices_groupA$rna), "_"), `[`, 2),  # Get the part after the underscore
+        node_id = paste("rna", seq_along(rownames(correlation_matrices_groupA$rna)), sep = "_"),
+        layer = "rna"
+      ),
+      protein = list(
+        gene_name = sapply(strsplit(rownames(correlation_matrices_groupA$protein), "_"), `[`, 1),  # Get the part before the underscore
+        unique_identifier = sapply(strsplit(rownames(correlation_matrices_groupA$protein), "_"), `[`, 2),  # Get the part after the underscore
+        node_id = paste("protein", seq_along(rownames(correlation_matrices_groupA$protein)), sep = "_"),
+        layer = "protein"
+      ),
+      phospho = list(
+        gene_name = sapply(strsplit(rownames(correlation_matrices_groupA$phospho), "_"), `[`, 1),  # Get the part before the underscore
+        unique_identifier = sapply(strsplit(rownames(correlation_matrices_groupA$phospho), "_"), `[`, 2),  # Get the part after the underscore
+        node_id = paste("phospho", seq_along(rownames(correlation_matrices_groupA$phospho)), sep = "_"),
+        layer = "phospho"
+      )
+    ),
+    groupB = list(
+      rna = list(
+        gene_name = sapply(strsplit(rownames(correlation_matrices_groupB$rna), "_"), `[`, 1),  # Get the part before the underscore
+        unique_identifier = sapply(strsplit(rownames(correlation_matrices_groupB$rna), "_"), `[`, 2),  # Get the part after the underscore
+        node_id = paste("rna", seq_along(rownames(correlation_matrices_groupB$rna)), sep = "_"),
+        layer = "rna"
+      ),
+      protein = list(
+        gene_name = sapply(strsplit(rownames(correlation_matrices_groupB$protein), "_"), `[`, 1),  # Get the part before the underscore
+        unique_identifier = sapply(strsplit(rownames(correlation_matrices_groupB$protein), "_"), `[`, 2),  # Get the part after the underscore
+        node_id = paste("protein", seq_along(rownames(correlation_matrices_groupB$protein)), sep = "_"),
+        layer = "protein"
+      ),
+      phospho = list(
+        gene_name = sapply(strsplit(rownames(correlation_matrices_groupB$phospho), "_"), `[`, 1),  # Get the part before the underscore
+        unique_identifier = sapply(strsplit(rownames(correlation_matrices_groupB$phospho), "_"), `[`, 2),  # Get the part after the underscore
+        node_id = paste("phospho", seq_along(rownames(correlation_matrices_groupB$phospho)), sep = "_"),
+        layer = "phospho"
+      )
+    ),
+    both = list(
+      rna = list(
+        gene_name = sapply(strsplit(rownames(correlation_matrices_pah_rna[["RS32_825126"]]), "_"), `[`, 1),  # Get the part before the underscore
+        unique_identifier = sapply(strsplit(rownames(correlation_matrices_pah_rna[["RS32_825126"]]), "_"), `[`, 2),  # Get the part after the underscore
+        node_id = paste("rna", seq_along(rownames(correlation_matrices_pah_rna[["RS32_825126"]])), sep = "_"),
+        layer = "rna"
+      ),
+      protein = list(
+        gene_name = sapply(strsplit(rownames(correlation_matrices_pah_protein[["MVEC_PAH_5"]]), "_"), `[`, 1),  # Get the part before the underscore
+        unique_identifier = sapply(strsplit(rownames(correlation_matrices_pah_protein[["MVEC_PAH_5"]]), "_"), `[`, 2),  # Get the part after the underscore
+        node_id = paste("protein", seq_along(rownames(correlation_matrices_pah_protein[["MVEC_PAH_5"]])), sep = "_"),
+        layer = "protein"
+      ),
+      phospho = list(
+        gene_name = sapply(strsplit(rownames(correlation_matrices_pah_phospho[["MVEC_PAH_5"]]), "_"), `[`, 1),  # Get the part before the underscore
+        unique_identifier = sapply(strsplit(rownames(correlation_matrices_pah_phospho[["MVEC_PAH_5"]]), "_"), `[`, 2),  # Get the part after the underscore
+        node_id = paste("phospho", seq_along(rownames(correlation_matrices_pah_phospho[["MVEC_PAH_5"]])), sep = "_"),
+        layer = "phospho"
+      )
+    )
+  )
+  
+  # Return the correlation matrices and annotations
+  return(list(correlation_matrices = correlation_matrices, annotation = annotation))
+}
+
+
+# Call the function and store the result
+correlation_matrix_ss <- generateCorrelationMatrices()
+
+correlation_matrix_ss[["correlation_matrices"]][["groupA"]][["phospho"]]
+correlation_matrices_pah_rna[["RS39_825114"]]
+
+# Save the padded correlation matrix as a CSV
+write.csv(correlation_matrix_ss_padded_df, file = "/Users/swetharose/Desktop/masters/separate/final/correlation_matrix_ss.csv", row.names = FALSE)
+
+groupA_correlation_matrices[["protein"]]
+
+
+# DrDimont Pipeline -------------------------------------------------------
+# generated individual graphs 
+# Step 1: Extract correlation matrices from correlation_matrix_ss
+groupA_correlation_matrices <- correlation_matrix_ss$correlation_matrices$groupA
+groupB_correlation_matrices <- correlation_matrix_ss$correlation_matrices$groupB
+
+# Step 2: Create layers using correlation matrices from correlation_matrix_ss
+mrna_layer <- make_layer(name="mrna",
+                         data_groupA=groupA_correlation_matrices$rna,
+                         data_groupB=groupB_correlation_matrices$rna,
+                         identifiers_groupA=data.frame(gene_name=correlation_matrix_ss$annotation$groupA$rna$gene_name),
+                         identifiers_groupB=data.frame(gene_name=correlation_matrix_ss$annotation$groupB$rna$gene_name))
+
+protein_layer <- make_layer(name="protein",
+                            data_groupA=groupA_correlation_matrices$protein,
+                            data_groupB=groupB_correlation_matrices$protein,
+                            identifiers_groupA=data.frame(gene_name=correlation_matrix_ss$annotation$groupA$protein$gene_name,
+                                                          ref_seq=correlation_matrix_ss$annotation$groupA$protein$node_id),
+                            identifiers_groupB=data.frame(gene_name=correlation_matrix_ss$annotation$groupB$protein$gene_name,
+                                                          ref_seq=correlation_matrix_ss$annotation$groupB$protein$node_id))
+
+phosphosite_layer <- make_layer(name="phosphosite",
+                                data_groupA=groupA_correlation_matrices$phospho,
+                                data_groupB=groupB_correlation_matrices$phospho,
+                                identifiers_groupA=data.frame(
+                                  gene_name=correlation_matrix_ss$annotation$groupA$phospho$gene_name,
+                                  unique_identifier=correlation_matrix_ss$annotation$groupA$phospho$unique_identifier),
+                                identifiers_groupB=data.frame(
+                                  gene_name=correlation_matrix_ss$annotation$groupB$phospho$gene_name,
+                                  unique_identifier=correlation_matrix_ss$annotation$groupB$phospho$unique_identifier))
+# Step 3: Create all layers list
+all_layers <- list(mrna_layer, protein_layer, phosphosite_layer)
+
+# Step 4: Create inter-layer connections
+all_inter_layer_connections <- list(
+  make_connection(from='mrna', to='protein', connect_on='gene_name', weight=1, group="both"),
+  make_connection(from='protein', to='phosphosite', connect_on='gene_name', weight=1, group="both"))
+
+#drug target interactions 
+drug_gene_interactions <- readRDS("/Users/swetharose/Desktop/masters/drug_gene_interactions_final.rds")
+all_drug_target_interactions <- make_drug_target(
+  target_molecules='protein',
+  interaction_table=drug_gene_interactions,
+  match_on='gene_name')
+
+# Step 5: Run the pipeline
+example_settings <- drdimont_settings(
+  handling_missing_data = list(
+    default = "pairwise.complete.obs",
+    mrna = "all.obs"),
+  reduction_method = "pickHardThreshold",
+  r_squared = 0.1,
+  cut_vector = seq(0.1, 0.99, by = 0.01),
+  conda=FALSE,
+  save_data = FALSE,
+  max_path_length=3,
+  saving_path = tempdir())
+# disable multi-threading for example run; 
+# not recommended for actual data processing
+WGCNA::disableWGCNAThreads()
+
+# Step 6: Compute the correlation matrix
+correlation_matrices_com <- compute_correlation_matrices(
+  layers = all_layers,
+  settings = example_settings)
+correlation_matrices_com[["correlation_matrices"]][["groupA"]][["mrna"]]
+
+# generate individual graphs 
+individual_graphs <- generate_individual_graphs(
+  correlation_matrices=correlation_matrices_com,
+  layers=all_layers,
+  settings=example_settings)
+
+#combine the graphs 
+combined_graphs <- generate_combined_graphs(
+  graphs=individual_graphs[["graphs"]], 
+  annotations=individual_graphs[["annotations"]], 
+  inter_layer_connections=all_inter_layer_connections, 
+  settings=example_settings)
+
+str(individual_graphs)
+
+str(combined_graphs)
+combined_graphs[["annotations"]][["both"]]
+
+#Drug target interactions 
+drug_target_edges <- determine_drug_targets(
+  graphs=combined_graphs[["graphs"]], 
+  annotations=combined_graphs[["annotations"]],
+  drug_target_interactions=all_drug_target_interactions, 
+  settings=example_settings)
+str(drug_target_edges)
+
+#Step 5: Calculate integrated interaction score
+interaction_score_graphs <- generate_interaction_score_graphs(
+  graphs=combined_graphs[["graphs"]], 
+  drug_target_edgelists=drug_target_edges[["edgelists"]], 
+  settings=example_settings)
+
+str(interaction_score_graphs)
+
+#Step 6: Generate differential graph
+differential_graph <- generate_differential_score_graph(
+  interaction_score_graphs=interaction_score_graphs, 
+  settings=example_settings)
+
+str(differential_graph)
+summary(differential_graph)
+
+#Step7: drug_response_scores
+drug_response_scores <- compute_drug_response_scores(
+  differential_graph=differential_graph,
+  drug_targets=drug_target_edges[["targets"]],
+  settings=example_settings)
+
+summary(drug_response_scores)
+str(drug_response_scores)
+dplyr::filter(drug_response_scores, !is.na(drug_response_score))
+
+str(drug_response_scores)
+str(individual_graphs)
+###---###---###
+# Checking the nodes and edges of the Individual graph and validate the edges in the combined graphs  
+# generate individual graphs 
+# Loop through each group in individual_graphs$graphs
+for (group in c("groupA", "groupB")) {
+     cat("Processing", group, "\n")
+     
+       # Loop through each graph type (mrna, protein, phosphosite) in the group
+       for (graph_type in c("mrna", "protein", "phosphosite")) {
+           # Access the igraph object inside the 'graphs' key
+             graph <- individual_graphs$graphs[[group]][[graph_type]]
+             
+               # Check if the object is an igraph object
+               if (inherits(graph, "igraph")) {
+                   # Calculate number of nodes and edges
+                     num_nodes <- gorder(graph)  # Number of nodes
+                     num_edges <- gsize(graph)   # Number of edges
+                     
+                       # Print the results for each graph type
+                       cat(group, "-", graph_type, "- Nodes:", num_nodes, "Edges:", num_edges, "\n")
+                   } else {
+                       cat(group, "-", graph_type, "is not a valid igraph object.\n")
+                     }
+           }
+   }
+
+# Checking the nodes and edges of the combined graphs
+for (group in c("groupA", "groupB")) {
+  cat("Processing", group, "\n")
+  
+  # Access the igraph object for the combined graph of this group
+  graph <- combined_graphs$graphs[[group]]
+  
+  # Check if the object is an igraph object
+  if (inherits(graph, "igraph")) {
+    # Calculate number of nodes and edges
+    num_nodes <- gorder(graph)  # Number of nodes
+    num_edges <- gsize(graph)   # Number of edges
+    
+    # Print the results for the combined graph
+    cat(group, "- Combined Graph - Nodes:", num_nodes, "Edges:", num_edges, "\n")
+  } else {
+    cat(group, "- Combined Graph is not a valid igraph object.\n")
+  }
+}
+###---###---###
+#get the list of edges and nodes for each layer and group INDIVIDUAL GRAPHS
+# Load igraph package
+library(igraph)
+
+# Function to extract node-edge relationships and save to CSV, including gene names for individual graphs
+extract_individual_graph_edges_with_gene_name <- function(individual_graphs, output_file) {
+  # Prepare a data frame to store nodes, gene names, and edges
+  node_edge_df <- data.frame(Gene_Name = character(), Node = character(), Edges = character(), stringsAsFactors = FALSE)
+  
+  # Iterate over each group (groupA, groupB)
+  for (group_name in names(individual_graphs[["graphs"]])) {
+    group_graph <- individual_graphs[["graphs"]][[group_name]]
+    
+    # Iterate over each layer (mrna, protein, phosphosite)
+    for (layer_name in names(group_graph)) {
+      layer_graph <- group_graph[[layer_name]]
+      
+      # Extract the gene names for this layer from the annotations
+      gene_names <- individual_graphs[["annotations"]][[group_name]][[layer_name]][["gene_name"]]
+      node_names <- V(layer_graph)$name  # Extract node names from the graph
+      
+      # Create a mapping of node_name to gene_name
+      gene_name_map <- setNames(gene_names, node_names)
+      
+      # Iterate over each vertex (node) in the graph
+      for (node in V(layer_graph)) {
+        node_name <- V(layer_graph)$name[node]  # Get the node name (e.g., 'mrna_1')
+        gene_name <- gene_name_map[node_name]  # Get the gene name for this node
+        
+        # Get the edges connected to this node
+        neighbors <- neighbors(layer_graph, node)  # Get the neighbors (edges connected to the node)
+        neighbor_names <- V(layer_graph)$name[neighbors]  # Get the names of the neighboring nodes (edges)
+        
+        # Create a row in the dataframe with the gene name, node, and list of edges
+        node_edge_df <- rbind(node_edge_df, data.frame(Gene_Name = gene_name, Node = node_name, Edges = paste(neighbor_names, collapse = ", "), stringsAsFactors = FALSE))
+      }
+    }
+  }
+  
+  # Save the data frame to the specified CSV file path
+  write.csv(node_edge_df, output_file, row.names = FALSE)
+}
+
+# Specify the output CSV file path
+output_file_path <- "/Users/swetharose/Desktop/masters/Individualgraphs/combined/individual_graph_edges_with_gene_name.csv"
+
+# Call the function and save the CSV
+extract_individual_graph_edges_with_gene_name(individual_graphs, output_file_path)
+
+#get the list of edges and nodes for each layer and group COMBINED GRAPHS
+# Load igraph package
+library(igraph)
+
+# Function to extract node-edge relationships and save to CSV, including gene names
+extract_node_edges_with_gene_name <- function(combined_graphs, output_file) {
+  # Prepare a data frame to store nodes, gene names, and edges
+  node_edge_df <- data.frame(Gene_Name = character(), Node = character(), Edges = character(), stringsAsFactors = FALSE)
+  
+  # Extract the gene names from the annotations
+  gene_names <- combined_graphs[["annotations"]][["both"]][["gene_name"]]
+  node_names <- V(combined_graphs$graphs[[1]])$name  # Extract node names from the first graph
+  
+  # Match the gene names with the node names
+  gene_name_map <- setNames(gene_names, node_names)
+  
+  # Iterate over each group in combined graphs (groupA, groupB)
+  for (group_name in names(combined_graphs$graphs)) {
+    group_graph <- combined_graphs$graphs[[group_name]]
+    
+    # Iterate over each vertex (node) in the graph
+    for (node in V(group_graph)) {
+      node_name <- V(group_graph)$name[node]  # Get the node name (e.g., 'mrna_1')
+      gene_name <- gene_name_map[node_name]  # Get the gene name for this node
+      
+      # Get the edges connected to this node
+      neighbors <- neighbors(group_graph, node)  # Get the neighbors (edges connected to the node)
+      neighbor_names <- V(group_graph)$name[neighbors]  # Get the names of the neighboring nodes (edges)
+      
+      # Create a row in the dataframe with the gene name, node, and list of edges
+      node_edge_df <- rbind(node_edge_df, data.frame(Gene_Name = gene_name, Node = node_name, Edges = paste(neighbor_names, collapse = ", "), stringsAsFactors = FALSE))
+    }
+  }
+  
+  # Save the data frame to the specified CSV file path
+  write.csv(node_edge_df, output_file, row.names = FALSE)
+}
+
+# Specify the output CSV file path
+output_file_path <- "/Users/swetharose/Desktop/masters/Individualgraphs/combined/node_edges_with_gene_name.csv"
+
+# Call the function and save the CSV
+extract_node_edges_with_gene_name(combined_graphs, output_file_path)

@@ -1,0 +1,363 @@
+# Extract interaction weights for groupA
+groupA_weights <- E(interaction_score_graphs$groupA)$interactionweight
+# Extract interaction weights for groupB
+groupB_weights <- E(interaction_score_graphs$groupB)$interactionweight
+# View the weights
+summary(groupA_weights)
+summary(groupB_weights)
+str(groupA_weights)
+str(groupB_weights)
+# Extract interaction weights for groupA
+groupA_weights_list <- E(interaction_score_graphs$groupA)$interactionweight
+# Extract interaction weights for groupB
+groupB_weights_list <- E(interaction_score_graphs$groupB)$interactionweight
+# Print all interaction weights for groupA
+cat("Interaction Weights for groupA:\n")
+print(groupA_weights_list)
+# Print all interaction weights for groupB
+cat("Interaction Weights for groupB:\n")
+print(groupB_weights_list)
+
+
+# Extract interaction weights for groupA
+groupA_weights_list <- E(interaction_score_graphs$groupA)$interactionweight
+
+# Extract interaction weights for groupB
+groupB_weights_list <- E(interaction_score_graphs$groupB)$interactionweight
+
+# Prepare the data to be written into a file
+interaction_data <- paste("Interaction Weights for groupA:\n", paste(groupA_weights_list, collapse = "\n"), 
+                          "\n\nInteraction Weights for groupB:\n", paste(groupB_weights_list, collapse = "\n"))
+
+# Specify the path to save the file
+file_path <- "interaction_weights.txt"
+
+# Write the data to a text file
+writeLines(interaction_data, con = file_path)
+
+# Print the path of the saved file
+cat("The interaction weights have been saved to:", file_path)
+
+#%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+# Get the weights of the edges [interaction score graphs]
+# Extract the weights for groupA
+groupA_weights <- E(interaction_score_graphs$groupA)$weight
+
+# Extract the weights for groupB
+groupB_weights <- E(interaction_score_graphs$groupB)$weight
+
+# View a summary of the weights for groupA
+summary(groupA_weights)
+
+# View a summary of the weights for groupB
+summary(groupB_weights)
+
+# Check the structure of the weights for groupA
+str(groupA_weights)
+
+# Check the structure of the weights for groupB
+str(groupB_weights)
+
+# Extract the weights into a list for groupA
+groupA_weights_list <- E(interaction_score_graphs$groupA)$weight
+
+# Extract the weights into a list for groupB
+groupB_weights_list <- E(interaction_score_graphs$groupB)$weight
+
+# Print all the weights for groupA
+cat("Weights for groupA:\n")
+print(groupA_weights_list)
+
+# Print all the weights for groupB
+cat("Weights for groupB:\n")
+print(groupB_weights_list)
+
+# Prepare the data to be written into a file
+interaction_data <- paste("Weights for groupA:\n", paste(groupA_weights_list, collapse = "\n"), 
+                          "\n\nWeights for groupB:\n", paste(groupB_weights_list, collapse = "\n"))
+
+# Specify the path to save the file
+file_path <- "weights.txt"
+
+# Write the data to a text file
+writeLines(interaction_data, con = file_path)
+
+# Print the path of the saved file
+cat("The weights have been saved to:", file_path)
+
+#%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+# Get the weights of the edges [combined graphs]
+# Extract the weights for groupA from the combined graphs
+groupA_weights <- E(combined_graphs$graphs$groupA)$weight
+
+# Extract the weights for groupB from the combined graphs
+groupB_weights <- E(combined_graphs$graphs$groupB)$weight
+
+# View the summary of the weights for groupA
+summary(groupA_weights)
+str(groupA_weights)
+# View the summary of the weights for groupB
+summary(groupB_weights)
+str(groupB_weights)
+# Print all weights for groupA
+cat("Weights for groupA:\n")
+print(groupA_weights)
+
+# Print all weights for groupB
+cat("Weights for groupB:\n")
+print(groupB_weights)
+
+# Create indexed data for groupA
+groupA_indexed <- data.frame(Index = 1:length(groupA_weights), Weight = groupA_weights)
+
+# Create indexed data for groupB
+groupB_indexed <- data.frame(Index = 1:length(groupB_weights), Weight = groupB_weights)
+
+# Prepare the data to be written into separate files for each group
+groupA_data <- paste("Index\tWeight\n", paste(paste(groupA_indexed$Index, groupA_indexed$Weight, sep = "\t"), collapse = "\n"))
+groupB_data <- paste("Index\tWeight\n", paste(paste(groupB_indexed$Index, groupB_indexed$Weight, sep = "\t"), collapse = "\n"))
+
+# Specify the paths to save the files for each group
+groupA_file_path <- "groupA_weights_with_index.txt"
+groupB_file_path <- "groupB_weights_with_index.txt"
+
+# Write the indexed weights to separate text files
+writeLines(groupA_data, con = groupA_file_path)
+writeLines(groupB_data, con = groupB_file_path)
+
+# Print the paths of the saved files
+cat("The groupA weights with index have been saved to:", groupA_file_path, "\n")
+cat("The groupB weights with index have been saved to:", groupB_file_path, "\n")
+
+#%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%#%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+#%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+# Extract weights for individual graphs (Group A)
+groupA_mrna_weights <- E(individual_graphs$graphs$groupA$mrna)$weight
+groupA_protein_weights <- E(individual_graphs$graphs$groupA$protein)$weight
+groupA_phosphosite_weights <- E(individual_graphs$graphs$groupA$phosphosite)$weight
+summary(groupA_phosphosite_weights)
+# Extract weights for individual graphs (Group B)
+groupB_mrna_weights <- E(individual_graphs$graphs$groupB$mrna)$weight
+groupB_protein_weights <- E(individual_graphs$graphs$groupB$protein)$weight
+groupB_phosphosite_weights <- E(individual_graphs$graphs$groupB$phosphosite)$weight
+
+# Create indexed data for Group A's layers
+groupA_mrna_indexed <- data.frame(Index = 1:length(groupA_mrna_weights), Weight = groupA_mrna_weights)
+groupA_protein_indexed <- data.frame(Index = 1:length(groupA_protein_weights), Weight = groupA_protein_weights)
+groupA_phosphosite_indexed <- data.frame(Index = 1:length(groupA_phosphosite_weights), Weight = groupA_phosphosite_weights)
+
+# Create indexed data for Group B's layers
+groupB_mrna_indexed <- data.frame(Index = 1:length(groupB_mrna_weights), Weight = groupB_mrna_weights)
+groupB_protein_indexed <- data.frame(Index = 1:length(groupB_protein_weights), Weight = groupB_protein_weights)
+groupB_phosphosite_indexed <- data.frame(Index = 1:length(groupB_phosphosite_weights), Weight = groupB_phosphosite_weights)
+
+# Prepare the data to be written into separate files for each group and layer
+groupA_mrna_data <- paste("Index\tWeight\n", paste(paste(groupA_mrna_indexed$Index, groupA_mrna_indexed$Weight, sep = "\t"), collapse = "\n"))
+groupA_protein_data <- paste("Index\tWeight\n", paste(paste(groupA_protein_indexed$Index, groupA_protein_indexed$Weight, sep = "\t"), collapse = "\n"))
+groupA_phosphosite_data <- paste("Index\tWeight\n", paste(paste(groupA_phosphosite_indexed$Index, groupA_phosphosite_indexed$Weight, sep = "\t"), collapse = "\n"))
+
+groupB_mrna_data <- paste("Index\tWeight\n", paste(paste(groupB_mrna_indexed$Index, groupB_mrna_indexed$Weight, sep = "\t"), collapse = "\n"))
+groupB_protein_data <- paste("Index\tWeight\n", paste(paste(groupB_protein_indexed$Index, groupB_protein_indexed$Weight, sep = "\t"), collapse = "\n"))
+groupB_phosphosite_data <- paste("Index\tWeight\n", paste(paste(groupB_phosphosite_indexed$Index, groupB_phosphosite_indexed$Weight, sep = "\t"), collapse = "\n"))
+
+# Specify the paths to save the files for each group and layer
+groupA_mrna_file_path <- "groupA_mrna_weights_with_index.txt"
+groupA_protein_file_path <- "groupA_protein_weights_with_index.txt"
+groupA_phosphosite_file_path <- "groupA_phosphosite_weights_with_index.txt"
+
+groupB_mrna_file_path <- "groupB_mrna_weights_with_index.txt"
+groupB_protein_file_path <- "groupB_protein_weights_with_index.txt"
+groupB_phosphosite_file_path <- "groupB_phosphosite_weights_with_index.txt"
+
+# Write the indexed weights to separate text files
+writeLines(groupA_mrna_data, con = groupA_mrna_file_path)
+writeLines(groupA_protein_data, con = groupA_protein_file_path)
+writeLines(groupA_phosphosite_data, con = groupA_phosphosite_file_path)
+
+writeLines(groupB_mrna_data, con = groupB_mrna_file_path)
+writeLines(groupB_protein_data, con = groupB_protein_file_path)
+writeLines(groupB_phosphosite_data, con = groupB_phosphosite_file_path)
+
+# Print the paths of the saved files
+cat("The groupA mrna weights with index have been saved to:", groupA_mrna_file_path, "\n")
+cat("The groupA protein weights with index have been saved to:", groupA_protein_file_path, "\n")
+cat("The groupA phosphosite weights with index have been saved to:", groupA_phosphosite_file_path, "\n")
+
+cat("The groupB mrna weights with index have been saved to:", groupB_mrna_file_path, "\n")
+cat("The groupB protein weights with index have been saved to:", groupB_protein_file_path, "\n")
+cat("The groupB phosphosite weights with index have been saved to:", groupB_phosphosite_file_path, "\n")
+
+
+#%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%#%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+#%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+#%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+# DIFFERENTIAL GRAOH WEIGHT AND DIFFERENTIAL INTEGRATION SCORE
+
+library(igraph)
+
+# Extract the edge list
+edge_list <- try(as_edgelist(differential_graph), silent = TRUE)
+if (inherits(edge_list, "try-error")) {
+  print("Error extracting edge list. Attempting alternative method.")
+  edge_list <- get.edgelist(differential_graph)
+}
+
+# Print the first few rows of the edge list
+print("First few rows of the edge list:")
+print(head(edge_list))
+summary(edge_list)
+str(edge_list)
+# Get edge attributes
+edge_attrs <- edge_attr(differential_graph)
+print("Available edge attributes:")
+print(names(edge_attrs))
+
+# Try to extract differential scores
+differential_scores <- try(E(differential_graph)$differential_score, silent = TRUE)
+if (inherits(differential_scores, "try-error") || is.null(differential_scores)) {
+  print("Could not find differential_score as an edge attribute.")
+  differential_scores <- rep(NA, nrow(edge_list))
+}
+
+# Try to extract differential interaction scores
+differential_interaction_scores <- try(E(differential_graph)$differential_interaction_score, silent = TRUE)
+if (inherits(differential_interaction_scores, "try-error") || is.null(differential_interaction_scores)) {
+  print("Could not find differential_interaction_score as an edge attribute.")
+  differential_interaction_scores <- rep(NA, nrow(edge_list))
+}
+
+# Create a data frame with edges and their scores
+edge_data <- data.frame(
+  from = edge_list[,1],
+  to = edge_list[,2],
+  differential_score = differential_scores,
+  differential_interaction_score = differential_interaction_scores
+)
+
+# View the first few rows of the edge data
+print("First few rows of the edge data:")
+print(head(edge_data))
+
+summary(edge_data)
+str(edge_data)
+# Summary of differential scores
+print("Summary of differential scores:")
+print(summary(edge_data$differential_score))
+
+# Summary of differential interaction scores
+print("Summary of differential interaction scores:")
+print(summary(edge_data$differential_interaction_score))
+
+# Count of NA values in differential scores
+na_count_diff <- sum(is.na(edge_data$differential_score))
+print(paste("Number of NA values in differential scores:", na_count_diff))
+
+# Count of NA values in differential interaction scores
+na_count_interact <- sum(is.na(edge_data$differential_interaction_score))
+print(paste("Number of NA values in differential interaction scores:", na_count_interact))
+
+# Write the edge data to a CSV file
+write.csv(edge_data, "differential_graph_edge_data.csv", row.names = FALSE)
+print("Edge data has been written to 'differential_graph_edge_data.csv'")
+
+# If scores were not found as edge attributes, try to locate them in the graph structure
+if (all(is.na(differential_scores)) && all(is.na(differential_interaction_scores))) {
+  print("Attempting to locate scores in the graph structure...")
+  str(differential_graph)
+}
+
+####
+# Extract differential scores
+differential_scores <- edge_attr(differential_graph, "differential_score")
+
+# Extract differential interaction scores
+differential_interaction_scores <- edge_attr(differential_graph, "differential_interaction_score")
+
+# Create a data frame with the scores
+score_data <- data.frame(
+  differential_score = differential_scores,
+  differential_interaction_score = differential_interaction_scores
+)
+
+# View the first few rows of the score data
+print("First few rows of the score data:")
+print(head(score_data))
+
+# Summary of the scores
+print("Summary of differential scores:")
+print(summary(score_data$differential_score))
+
+print("Summary of differential interaction scores:")
+print(summary(score_data$differential_interaction_score))
+
+# Count of NA values
+na_count_diff <- sum(is.na(score_data$differential_score))
+na_count_interact <- sum(is.na(score_data$differential_interaction_score))
+
+print(paste("Number of NA values in differential scores:", na_count_diff))
+print(paste("Number of NA values in differential interaction scores:", na_count_interact))
+
+# Write the score data to a CSV file
+write.csv(score_data, "differential_scores.csv", row.names = FALSE)
+print("Score data has been written to 'differential_scores.csv'")
+
+
+#
+#
+#
+#
+#
+#
+library(igraph)
+
+# Extract differential interaction scores
+differential_interaction_scores <- edge_attr(differential_graph, "differential_interaction_score")
+
+# Create a data frame with the scores
+score_data <- data.frame(
+  differential_interaction_score = differential_interaction_scores
+)
+
+# View the first few rows of the score data
+print("First few rows of the differential interaction scores:")
+print(head(score_data))
+
+# Summary of the scores
+print("Summary of differential interaction scores:")
+print(summary(score_data$differential_interaction_score))
+
+# Count of NA values
+na_count_interact <- sum(is.na(score_data$differential_interaction_score))
+print(paste("Number of NA values in differential interaction scores:", na_count_interact))
+
+# Count of non-NA values
+non_na_count_interact <- sum(!is.na(score_data$differential_interaction_score))
+print(paste("Number of non-NA values in differential interaction scores:", non_na_count_interact))
+
+# Write the score data to a CSV file
+write.csv(score_data, "differential_interaction_scores.csv", row.names = FALSE)
+print("Differential interaction score data has been written to 'differential_interaction_scores.csv'")
+
+# If scores are not found, explore the graph structure
+if (all(is.na(differential_interaction_scores))) {
+  print("Differential interaction scores not found. Exploring graph structure...")
+  print("Graph structure:")
+  str(differential_graph)
+  print("All edge attributes:")
+  print(edge_attr_names(differential_graph))
+}
+
+#%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%#%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+#%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+#%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%#%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+#%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+# Drug response score 
+hist(drug_response_scores$drug_response_score, 
+     main="Distribution of Drug Response Scores", 
+     xlab="Drug Response Score")
+
+
+

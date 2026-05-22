@@ -1,0 +1,61 @@
+#Install package 
+
+install.packages("reticulate")
+library(reticulate)
+install.packages("DrDimont")
+library(DrDimont)
+DrDimont::install_python_dependencies()
+install_python_dependencies(package_manager="pip")
+if (!requireNamespace("DrDimont", quietly = TRUE)) {
+  install.packages("DrDimont")
+}
+install.packages("devtools")
+library(devtools)
+devtools::install_github("mararie/lionessR", force = TRUE)
+if (!require(reshape2)) install.packages("reshape2")
+Sys.setenv('R_MAX_VSIZE' = 32000000000)  # 32 GB
+# Split gene pairs into two separate columns
+library(tidyr)
+library(dplyr)
+library(DrDimont)
+ls("package:DrDimont")
+library(reticulate)
+library(reshape2)
+library(igraph)
+library(lionessR)
+install.packages("reshape2")
+library(reshape2)
+use_virtualenv("/Users/swetharose/.virtualenvs/r-DrDimont", required = TRUE)
+py_config()
+
+ray <- import("ray")
+ray.shutdown()
+ray$init()
+# Import a Python module, e.g., numpy
+numpy <- import("numpy")
+print(numpy$version)
+py_exe <- py_config()$python
+print(py_exe)
+use_virtualenv("/Users/swetharose/.virtualenvs/r-DrDimont", required = TRUE)
+
+rm(list = ls())
+
+reticulate::use_virtualenv("/Users/swetharose/.virtualenvs/r-DrDimont", required = TRUE)
+#######################ray initialization########################
+library(reticulate)
+ray <- import("ray")
+# If ray is already initialized, shut it down
+ray$shutdown()
+# Now initialize ray
+ray$init()
+reticulate::py_config()
+
+
+# ray start --head --port=6379        -run on terminal
+#######################################
+library(dplyr)
+library(ggplot2)
+library(tidyverse)
+library(DESeq2)
+library(reshape2)
+library(stringr)

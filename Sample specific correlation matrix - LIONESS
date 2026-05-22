@@ -1,0 +1,339 @@
+# Code for Prot and RNA 
+rm(list = ls())
+# Load the combined file PROTEIN
+data_protein <- read.csv("/Users/swetharose/Desktop/masters/separate/protein30_matrix.csv")
+protein_numeric <- data_protein[sapply(data_protein, is.numeric)]
+protein_matrix <- as.matrix(protein_numeric)
+rownames(protein_matrix) <- data_protein$gene_name
+
+# Identify columns for the two groups based on prefixes
+columns_control_protein <- grep("^MVEC_control_", colnames(protein_matrix))
+columns_pah_protein <- grep("^MVEC_PAH_", colnames(protein_matrix))
+
+# Compute condition-specific networks
+network_control_protein <- cor(t(protein_matrix[, columns_control_protein]))
+network_pah_protein <- cor(t(protein_matrix[, columns_pah_protein]))
+
+# Compute the difference network
+difference_network_protein <- network_control_protein - network_pah_protein
+
+# Apply 'pickHardThreshold' to reduce edges
+applyThreshold <- function(correlation_matrix, threshold_value) {
+  reduced_matrix <- correlation_matrix
+  reduced_matrix[abs(reduced_matrix) < threshold_value] <- 0
+  return(reduced_matrix)
+}
+
+threshold_value <- 0.5
+reduced_network_control_protein <- applyThreshold(network_control_protein, threshold_value)
+reduced_network_pah_protein <- applyThreshold(network_pah_protein, threshold_value)
+
+# Generate edge lists for the reduced networks
+generateEdgeList <- function(network_matrix, gene_names) {
+  melted_network <- melt(upper.tri(network_matrix))
+  melted_network <- melted_network[which(melted_network$value), ]
+  correlation_values <- network_matrix[which(upper.tri(network_matrix))]
+  melted_network <- cbind(melted_network[, 1:2], correlation_values)
+  melted_network[, 1] <- gene_names[melted_network[, 1]]
+  melted_network[, 2] <- gene_names[melted_network[, 2]]
+  rownames(melted_network) <- paste(melted_network[, 1], melted_network[, 2], sep = "_")
+  melted_network <- melted_network[which(abs(melted_network[, 3]) > threshold_value), ]
+  return(melted_network)
+}
+
+protein_gene_names <- rownames(network_control_protein)
+edge_list_control_protein <- generateEdgeList(reduced_network_control_protein, protein_gene_names)
+edge_list_pah_protein <- generateEdgeList(reduced_network_pah_protein, protein_gene_names)
+
+# Use LIONESS for sample-specific networks for PROTEIN
+protein_data_control <- protein_matrix[, columns_control_protein]
+networkFunction <- function(matrix_data) cor(t(matrix_data))
+sample_specific_network_control <- lioness(protein_data_control, networkFunction)
+rownames(sample_specific_network_control) <- paste(sample_specific_network_control[, 1], sample_specific_network_control[, 2], sep = "_")
+
+protein_data_pah <- protein_matrix[, columns_pah_protein]
+sample_specific_network_pah <- lioness(protein_data_pah, networkFunction)
+rownames(sample_specific_network_pah) <- paste(sample_specific_network_pah[, 1], sample_specific_network_pah[, 2], sep = "_")
+
+# Subset edges using the selected edge list
+selected_edges_control_protein <- rownames(edge_list_control_protein)
+selected_edges_pah_protein <- rownames(edge_list_pah_protein)
+subset_control_protein <- sample_specific_network_control[rownames(sample_specific_network_control) %in% selected_edges_control_protein, 3:ncol(sample_specific_network_control)]
+subset_pah_protein <- sample_specific_network_pah[rownames(sample_specific_network_pah) %in% selected_edges_pah_protein, 3:ncol(sample_specific_network_pah)]
+
+# Add gene_name columns
+subset_pah_protein <- as.data.frame(subset_pah_protein)
+subset_pah_protein <- cbind(gene_name = rownames(subset_pah_protein), subset_pah_protein)
+
+subset_control_protein <- as.data.frame(subset_control_protein)
+subset_control_protein <- cbind(gene_name = rownames(subset_control_protein), subset_control_protein)
+
+# Separate columns
+subset_pah_protein <- subset_pah_protein %>% separate(gene_name, into = c("regulator", "target"), sep = "_", remove = TRUE)
+subset_control_protein <- subset_control_protein %>% separate(gene_name, into = c("regulator", "target"), sep = "_", remove = TRUE)
+
+# Save to CSV
+write.csv(subset_pah_protein, file = "/Users/swetharose/Desktop/masters/separate/final/corsub_pah_protein.csv", row.names = FALSE)
+write.csv(subset_control_protein, file = "/Users/swetharose/Desktop/masters/separate/final/corsub_control_protein.csv", row.names = FALSE)
+
+# Correlation matrix for each sample in PROTEIN data
+computeCorrelationMatrices <- function(correlation_data) {
+  sample_names <- colnames(correlation_data)[!(colnames(correlation_data) %in% c("regulator", "target"))]
+  correlation_matrices <- list()
+  
+  for (sample in sample_names) {
+    interaction_matrix <- correlation_data %>%
+      select(regulator, target, all_of(sample)) %>%
+      pivot_wider(names_from = target, values_from = all_of(sample))
+    
+    interaction_matrix <- as.data.frame(interaction_matrix)
+    rownames(interaction_matrix) <- interaction_matrix$regulator
+    interaction_matrix <- interaction_matrix[, -1]
+    
+    interaction_matrix <- as.matrix(sapply(interaction_matrix, as.numeric))
+    interaction_matrix[is.na(interaction_matrix)] <- 0
+    
+    correlation_matrix <- cor(interaction_matrix, use = "pairwise.complete.obs")
+    diag(correlation_matrix) <- 1
+    correlation_matrix[is.na(correlation_matrix)] <- 0
+    
+    correlation_matrices[[sample]] <- correlation_matrix
+    cat(paste0("\nCorrelation Matrix for Sample: ", sample, "\n"))
+    print(correlation_matrix)
+  }
+  
+  return(correlation_matrices)
+}
+
+correlation_matrices_control_protein <- computeCorrelationMatrices(subset_control_protein)
+correlation_matrices_pah_protein <- computeCorrelationMatrices(subset_pah_protein)
+
+# Load the combined file RNA
+data_rna <- read.csv("/Users/swetharose/Desktop/masters/separate/rna30_matrix.csv")
+rna_numeric <- data_rna[sapply(data_rna, is.numeric)]
+rna_matrix <- as.matrix(rna_numeric)
+rownames(rna_matrix) <- data_rna$gene_name
+
+# Identify columns for the two groups based on prefixes
+columns_control_rna <- grep(paste(c("NR03_825090", "NR08_825132", "NR10_825120", 
+                                    "NR24_825084", "RS22_825096"), collapse = "|"), 
+                            colnames(rna_matrix))
+columns_pah_rna <- grep(paste(c("RS28_825102", "RS19_825138",
+                                "RS33_825108", "RS32_825126",
+                                "RS39_825114"), collapse = "|"), 
+                        colnames(rna_matrix))
+
+# Compute condition-specific networks
+network_control_rna <- cor(t(rna_matrix[, columns_control_rna]))
+network_pah_rna <- cor(t(rna_matrix[, columns_pah_rna]))
+
+# Compute the difference network
+difference_network_rna <- network_control_rna - network_pah_rna
+
+# Apply 'pickHardThreshold' to reduce edges
+applyThreshold <- function(correlation_matrix, threshold_value) {
+  reduced_matrix <- correlation_matrix
+  reduced_matrix[abs(reduced_matrix) < threshold_value] <- 0
+  return(reduced_matrix)
+}
+
+threshold_value <- 0.5
+reduced_network_control_rna <- applyThreshold(network_control_rna, threshold_value)
+reduced_network_pah_rna <- applyThreshold(network_pah_rna, threshold_value)
+
+# Generate edge lists for the reduced networks
+generateEdgeList <- function(network_matrix, gene_names) {
+  melted_network <- melt(upper.tri(network_matrix))
+  melted_network <- melted_network[which(melted_network$value), ]
+  correlation_values <- network_matrix[which(upper.tri(network_matrix))]
+  melted_network <- cbind(melted_network[, 1:2], correlation_values)
+  melted_network[, 1] <- gene_names[melted_network[, 1]]
+  melted_network[, 2] <- gene_names[melted_network[, 2]]
+  rownames(melted_network) <- paste(melted_network[, 1], melted_network[, 2], sep = "_")
+  melted_network <- melted_network[which(abs(melted_network[, 3]) > threshold_value), ]
+  return(melted_network)
+}
+
+rna_gene_names <- rownames(network_control_rna)
+edge_list_control_rna <- generateEdgeList(reduced_network_control_rna, rna_gene_names)
+edge_list_pah_rna <- generateEdgeList(reduced_network_pah_rna, rna_gene_names)
+
+# Use LIONESS for sample-specific networks for RNA
+rna_data_control <- rna_matrix[, columns_control_rna]
+networkFunction <- function(matrix_data) cor(t(matrix_data))
+sample_specific_network_control_rna <- lioness(rna_data_control, networkFunction)
+rownames(sample_specific_network_control_rna) <- paste(sample_specific_network_control_rna[, 1], sample_specific_network_control_rna[, 2], sep = "_")
+
+rna_data_pah <- rna_matrix[, columns_pah_rna]
+sample_specific_network_pah_rna <- lioness(rna_data_pah, networkFunction)
+rownames(sample_specific_network_pah_rna) <- paste(sample_specific_network_pah_rna[, 1], sample_specific_network_pah_rna[, 2], sep = "_")
+
+# Subset edges using the selected edge list
+selected_edges_control_rna <- rownames(edge_list_control_rna)
+selected_edges_pah_rna <- rownames(edge_list_pah_rna)
+subset_control_rna <- sample_specific_network_control_rna[rownames(sample_specific_network_control_rna) %in% selected_edges_control_rna, 3:ncol(sample_specific_network_control_rna)]
+subset_pah_rna <- sample_specific_network_pah_rna[rownames(sample_specific_network_pah_rna) %in% selected_edges_pah_rna, 3:ncol(sample_specific_network_pah_rna)]
+
+# Add gene_name columns
+subset_pah_rna <- as.data.frame(subset_pah_rna)
+subset_pah_rna <- cbind(gene_name = rownames(subset_pah_rna), subset_pah_rna)
+
+subset_control_rna <- as.data.frame(subset_control_rna)
+subset_control_rna <- cbind(gene_name = rownames(subset_control_rna), subset_control_rna)
+
+# Separate columns
+subset_pah_rna <- subset_pah_rna %>% separate(gene_name, into = c("regulator", "target"), sep = "_", remove = TRUE)
+subset_control_rna <- subset_control_rna %>% separate(gene_name, into = c("regulator", "target"), sep = "_", remove = TRUE)
+
+# Save to CSV
+write.csv(subset_pah_rna, file = "/Users/swetharose/Desktop/masters/separate/final/RNA_corsub_pah.csv", row.names = FALSE)
+write.csv(subset_control_rna, file = "/Users/swetharose/Desktop/masters/separate/final/RNA_corsub_control.csv", row.names = FALSE)
+
+# Correlation matrix for each sample in RNA data
+computeCorrelationMatrices <- function(correlation_data) {
+  sample_names <- colnames(correlation_data)[!(colnames(correlation_data) %in% c("regulator", "target"))]
+  correlation_matrices <- list()
+  
+  for (sample in sample_names) {
+    interaction_matrix <- correlation_data %>%
+      select(regulator, target, all_of(sample)) %>%
+      pivot_wider(names_from = target, values_from = all_of(sample))
+    
+    interaction_matrix <- as.data.frame(interaction_matrix)
+    rownames(interaction_matrix) <- interaction_matrix$regulator
+    interaction_matrix <- interaction_matrix[, -1]
+    
+    interaction_matrix <- as.matrix(sapply(interaction_matrix, as.numeric))
+    interaction_matrix[is.na(interaction_matrix)] <- 0
+    
+    correlation_matrix <- cor(interaction_matrix, use = "pairwise.complete.obs")
+    diag(correlation_matrix) <- 1
+    correlation_matrix[is.na(correlation_matrix)] <- 0
+    
+    correlation_matrices[[sample]] <- correlation_matrix
+    cat(paste0("\nCorrelation Matrix for Sample: ", sample, "\n"))
+    print(correlation_matrix)
+  }
+  
+  return(correlation_matrices)
+}
+
+correlation_matrices_control_rna <- computeCorrelationMatrices(subset_control_rna)
+correlation_matrices_pah_rna <- computeCorrelationMatrices(subset_pah_rna)
+
+
+# Load the combined file PHOSPHOPROTEIN
+data_phospho <- read.csv("/Users/swetharose/Desktop/masters/separate/phospho30_matrix.csv")
+phospho_numeric <- data_phospho[sapply(data_phospho, is.numeric)]
+phospho_matrix <- as.matrix(phospho_numeric)
+rownames(phospho_matrix) <- paste(data_phospho$gene_name.x, data_phospho$Unique.identifier, sep = "_")
+
+# Identify columns for the two groups based on prefixes
+columns_control_phospho <- grep("^MVEC_control_", colnames(phospho_matrix))
+columns_pah_phospho <- grep("^MVEC_PAH_", colnames(phospho_matrix))
+
+# Compute condition-specific networks
+network_control_phospho <- cor(t(phospho_matrix[, columns_control_phospho]))
+network_pah_phospho <- cor(t(phospho_matrix[, columns_pah_phospho]))
+
+# Compute the difference network
+difference_network_phospho <- network_control_phospho - network_pah_phospho
+
+# Apply 'pickHardThreshold' to reduce edges
+applyThreshold <- function(correlation_matrix, threshold_value) {
+  reduced_matrix <- correlation_matrix
+  reduced_matrix[abs(reduced_matrix) < threshold_value] <- 0
+  return(reduced_matrix)
+}
+
+threshold_value <- 0.5
+reduced_network_control_phospho <- applyThreshold(network_control_phospho, threshold_value)
+reduced_network_pah_phospho <- applyThreshold(network_pah_phospho, threshold_value)
+
+# Generate edge lists for the reduced networks
+generateEdgeList <- function(network_matrix, gene_names) {
+  melted_network <- melt(upper.tri(network_matrix))
+  melted_network <- melted_network[which(melted_network$value), ]
+  correlation_values <- network_matrix[which(upper.tri(network_matrix))]
+  melted_network <- cbind(melted_network[, 1:2], correlation_values)
+  melted_network[, 1] <- gene_names[melted_network[, 1]]
+  melted_network[, 2] <- gene_names[melted_network[, 2]]
+  rownames(melted_network) <- paste(melted_network[, 1], melted_network[, 2], sep = "-")
+  melted_network <- melted_network[which(abs(melted_network[, 3]) > threshold_value), ]
+  return(melted_network)
+}
+
+phospho_gene_names <- rownames(network_control_phospho)
+edge_list_control_phospho <- generateEdgeList(reduced_network_control_phospho, phospho_gene_names)
+edge_list_pah_phospho <- generateEdgeList(reduced_network_pah_phospho, phospho_gene_names)
+
+# Use LIONESS for sample-specific networks for PHOSPHOPROTEIN
+phospho_data_control <- phospho_matrix[, columns_control_phospho]
+networkFunction <- function(matrix_data) cor(t(matrix_data))
+sample_specific_network_control_phospho <- lioness(phospho_data_control, networkFunction)
+rownames(sample_specific_network_control_phospho) <- paste(sample_specific_network_control_phospho[, 1], sample_specific_network_control_phospho[, 2], sep = "-")
+
+phospho_data_pah <- phospho_matrix[, columns_pah_phospho]
+sample_specific_network_pah_phospho <- lioness(phospho_data_pah, networkFunction)
+rownames(sample_specific_network_pah_phospho) <- paste(sample_specific_network_pah_phospho[, 1], sample_specific_network_pah_phospho[, 2], sep = "-")
+
+# Subset edges using the selected edge list
+selected_edges_control_phospho <- rownames(edge_list_control_phospho)
+selected_edges_pah_phospho <- rownames(edge_list_pah_phospho)
+subset_control_phospho <- sample_specific_network_control_phospho[rownames(sample_specific_network_control_phospho) %in% selected_edges_control_phospho, 3:ncol(sample_specific_network_control_phospho)]
+subset_pah_phospho <- sample_specific_network_pah_phospho[rownames(sample_specific_network_pah_phospho) %in% selected_edges_pah_phospho, 3:ncol(sample_specific_network_pah_phospho)]
+
+# Add gene_name columns
+subset_pah_phospho <- as.data.frame(subset_pah_phospho)
+subset_pah_phospho <- cbind(gene_name = rownames(subset_pah_phospho), subset_pah_phospho)
+
+subset_control_phospho <- as.data.frame(subset_control_phospho)
+subset_control_phospho <- cbind(gene_name = rownames(subset_control_phospho), subset_control_phospho)
+
+# Separate columns
+subset_pah_phospho <- subset_pah_phospho %>% separate(gene_name, into = c("regulator", "target"), sep = "-", remove = TRUE)
+subset_control_phospho <- subset_control_phospho %>% separate(gene_name, into = c("regulator", "target"), sep = "-", remove = TRUE)
+
+# Save to CSV
+write.csv(subset_pah_phospho, file = "/Users/swetharose/Desktop/masters/separate/final/corsub_pah_phospho.csv", row.names = FALSE)
+write.csv(subset_control_phospho, file = "/Users/swetharose/Desktop/masters/separate/final/corsub_control_phospho.csv", row.names = FALSE)
+
+# Correlation matrix for each sample in PHOSPHOPROTEIN data
+computeCorrelationMatrices <- function(correlation_data) {
+  sample_names <- colnames(correlation_data)[!(colnames(correlation_data) %in% c("regulator", "target"))]
+  correlation_matrices <- list()
+  
+  for (sample in sample_names) {
+    interaction_matrix <- correlation_data %>%
+      select(regulator, target, all_of(sample)) %>%
+      group_by(regulator, target) %>%
+      summarise(!!sample := mean(get(sample), na.rm = TRUE), .groups = "drop") %>%
+      pivot_wider(names_from = target, values_from = all_of(sample), values_fill = 0)
+    
+    interaction_matrix <- as.data.frame(interaction_matrix)
+    rownames(interaction_matrix) <- interaction_matrix$regulator
+    interaction_matrix <- interaction_matrix[, -1]
+    
+    interaction_matrix <- as.matrix(sapply(interaction_matrix, as.numeric))
+    
+    correlation_matrix <- cor(interaction_matrix, use = "pairwise.complete.obs")
+    diag(correlation_matrix) <- 1
+    correlation_matrix[is.na(correlation_matrix)] <- 0
+    
+    correlation_matrices[[sample]] <- correlation_matrix
+    cat(paste0("\nCorrelation Matrix for Sample: ", sample, "\n"))
+    print(correlation_matrix)
+  }
+  
+  return(correlation_matrices)
+}
+
+correlation_matrices_control_phospho <- computeCorrelationMatrices(subset_control_phospho)
+correlation_matrices_pah_phospho <- computeCorrelationMatrices(subset_pah_phospho)
+
+correlation_matrices_pah_rna[["RS32_825126"]]
+correlation_matrices_pah_protein[["MVEC_PAH_5"]]
+correlation_matrices_pah_phospho[["MVEC_PAH_5"]]
+
+correlation_matrices_pah_rna[["RS39_825114"]]
+rownames(correlation_matrices_pah_rna[["RS32_825126"]])
